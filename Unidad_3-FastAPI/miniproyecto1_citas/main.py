@@ -41,6 +41,9 @@ _citas: list[Cita] = [
          fecha=date(2026, 12, 12), hora=time(15, 0), confirmada=True),
 ]
 
+def _siguiente_id() -> int:
+    """Devuelve el id correlativo para la próxima cita."""
+    return max((c.id for c in _citas), default=0) + 1
 
 @app.get("/")
 def raiz():
@@ -63,3 +66,22 @@ def listar_citas(
     if especialidad:
         resultado = [c for c in resultado if especialidad.lower() in c.especialidad.lower()]
     return resultado
+
+@app.post("/citas", response_model=Cita, status_code=status.HTTP_201_CREATED, tags=["Citas"])
+def crear_cita(cita: CitaEntrada):
+    """Crea una nueva cita. Pydantic valida automáticamente los datos."""
+    nueva = Cita(id=_siguiente_id(), **cita.model_dump())
+    _citas.append(nueva)
+    return nueva
+
+@app.delete("/citas/{cita_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Citas"])
+def eliminar_cita(cita_id: int):
+    """Elimina una cita por su id. Error 404 si no existe."""
+    for i, cita in enumerate(_citas):
+        if cita.id == cita_id:
+            _citas.pop(i)
+            return None
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"No existe la cita con id {cita_id}",
+    )
